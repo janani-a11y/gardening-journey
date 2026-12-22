@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>A gardening journey</title>
+<meta name="claude:search" content="A zoomable wall display of five charts about children's gardening, made of their journal pages, drawings and photographs. Faces and names are hidden. People drag, pinch or scroll to move around and zoom in as on a digital whiteboard, or step from chart to chart. Black collage charts sit on a pale green board. Also: online exhibition, gallery wall, deep zoom viewer.">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:title" content="A gardening journey">
+<meta property="og:description" content="Children at Anweshana grew a garden from June to December 2026. These are their journal pages.">
+<meta property="og:image" content="https://janani-a11y.github.io/gardening-journey/preview.jpg">
+<meta property="og:type" content="website">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c8e6c9,#23482a);--bar:light-dark(#fff,#12271a);--ink:light-dark(#17301b,#eaf6ea);--on:light-dark(#2e7d32,#a5d6a7);--onink:light-dark(#fff,#10240f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 Andika,"Trebuchet MS",sans-serif;overflow:hidden}
+header{background:var(--bar);padding:10px 16px;display:flex;flex-wrap:wrap;gap:0 18px;align-items:baseline}
+h1{font-size:24px;line-height:1.2;margin:0}
+header p{margin:0;font-size:15px}
+main{flex:1;position:relative;min-height:0}
+#board{position:absolute!important;inset:0}
+#wait{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:16px}
+#zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:8px}
+button{font:inherit;color:var(--ink);background:var(--bar);border:0;border-radius:10px;min-height:44px;min-width:44px;padding:6px 14px;cursor:pointer}
+#zoom button{font-size:24px;line-height:1;padding:0;box-shadow:0 1px 5px #0005}
+button:focus-visible{outline:3px solid var(--on);outline-offset:-3px}
+nav{background:var(--bar);display:flex;gap:4px;padding:8px 12px;overflow-x:auto}
+nav button{flex:none;white-space:nowrap}
+nav button[aria-current=true]{background:var(--on);color:var(--onink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+header .note{font-size:14px;opacity:.8}
+@media (max-width:600px){h1{font-size:20px}header p{font-size:14px}#zoom{display:none}}
+</style></head><body>
+<header><h1>A gardening journey</h1><p>Children from three classes at Anweshana grew a garden from June to December 2026 and kept journals along the way. These charts are their pages, put up with their teachers for the children to look back on.</p><p class="note">Drag to move, pinch or scroll to zoom. Faces and names are hidden.</p></header>
+<main><div id="board" role="application" aria-label="Zoomable board of five charts"></div>
+<div id="wait" role="status">Putting up the charts…</div>
+<div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div></main>
+<nav id="nav" aria-label="Charts"></nav>
+<ol class="sr">
+<li>First the garden was empty: seed observations, plans of the beds, soil, compost and seed balls.</li>
+<li>We did it today! Mixing soil, cocopeat and vermicompost, seed balls eaten by mice, and building trellises.</li>
+<li>My horse gram plant, grown as tall as me; and gardening visitors: butterflies, caterpillars and other insects.</li>
+<li>The best part: harvesting palak. Washing, chopping and cooking, a palak salad recipe, and what children and adults said.</li>
+<li>The palak smelled like poori: photographs of the cooking and the finished plate.</li>
+</ol>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"></script>
+<script>
+{
+// Each chart is a photo of the wall. `edge` outlines the black board in the big photo (pixels in chart-N.jpg);
+// the wall around it is masked. A small copy (chart-N-lo.jpg) is always shown; the big copy is loaded only for the
+// chart being looked at, so phones do not have to hold five large photos at once.
+const items=[
+{id:'empty',name:'First the garden was empty',hi:'chart-1.jpg',lo:'chart-1-lo.jpg',size:[4608, 3658],losize:[2000, 1588],edge:[[0, 0], [4608, 0], [4608, 3658], [0, 3658]]},
+{id:'today',name:'We did it today!',hi:'chart-2.jpg',lo:'chart-2-lo.jpg',size:[3939, 3139],losize:[2000, 1594],edge:[[0, 0], [3939, 0], [3939, 3139], [0, 3139]]},
+{id:'horsegram',name:'Horse gram as tall as me',hi:'chart-3.jpg',lo:'chart-3-lo.jpg',size:[4608, 3692],losize:[2000, 1602],edge:[[0, 0], [4608, 0], [4608, 3692], [0, 3692]]},
+{id:'harvest',name:'Harvesting palak',hi:'chart-4.jpg',lo:'chart-4-lo.jpg',size:[4603, 3660],losize:[2000, 1590],edge:[[0, 0], [4603, 0], [4603, 3660], [0, 3660]]},
+{id:'poori',name:'The palak smelled like poori',hi:'chart-5.jpg',lo:'chart-5-lo.jpg',size:[2335, 3721],losize:[1255, 2000],edge:[[0, 0], [2335, 0], [2335, 3721], [0, 3721]]}];
+const $=i=>document.getElementById(i),charts=items.filter(d=>d.id),R=OpenSeadragon.Rect;
+for(const d of items){const x=d.edge.map(p=>p[0]),y=d.edge.map(p=>p[1]);d.x0=Math.min(...x);d.y0=Math.min(...y);d.w=Math.max(...x)-d.x0;d.h=Math.max(...y)-d.y0}
+// Board positions: [x, y, width]. Wide screens get three across, tall screens two.
+const wide=[[0,0,10],[10.7,0,10],[21.4,0,10],[7.4,8.3,10],[18.4,8.3,5.6]];
+const tall=[[0,0,10],[10.7,0,10],[0,8.3,10],[10.7,8.3,10],[6.6,16.6,7.4]];
+const v=OpenSeadragon({element:$('board'),showNavigationControl:false,drawer:'canvas',visibilityRatio:.3,minZoomImageRatio:.8,maxZoomPixelRatio:4,
+ animationTime:.7,springStiffness:9,gestureSettingsMouse:{clickToZoom:false,dblClickToZoom:true},gestureSettingsTouch:{clickToZoom:false,dblClickToZoom:true,flickEnabled:true},
+ crossOriginPolicy:false});
+let cur=null,shape='',ready=false,left=items.length;
+const place=()=>{const L=innerWidth>$('board').clientHeight?'w':'t';if(L===shape)return false;shape=L;
+ items.forEach((d,i)=>{const [x,y,w]=(L==='w'?wide:tall)[i],s=w/d.w;d.box=new R(x,y,w,d.h*s);d.full={x:x-d.x0*s,y:y-d.y0*s,width:d.size[0]*s};
+  for(const t of [d.t,d.big])if(t&&t.setPosition){t.setPosition(new OpenSeadragon.Point(d.full.x,d.full.y),true);t.setWidth(d.full.width,true)}});return true};
+const pad=(b,k)=>new R(b.x-b.width*k,b.y-b.height*k,b.width*(1+2*k),b.height*(1+2*k));
+const all=()=>pad(items.map(d=>d.box).reduce((a,b)=>a.union(b)),.025);
+const mark=()=>{for(const b of $('nav').children){const on=b.dataset.id===(cur||'board');b.setAttribute('aria-current',on);if(on)$('nav').scrollTo({left:b.offsetLeft-($('nav').clientWidth-b.offsetWidth)/2,behavior:'smooth'})}};
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const show=(id,now)=>{const d=charts.find(c=>c.id===id);cur=d?id:null;v.viewport.fitBounds(d?pad(d.box,.015):all(),now||still);mark()};
+const go=id=>{const h='#'+id;if(location.hash===h)show(id);else location.hash=h};
+$('nav').innerHTML=[{id:'board',name:'Whole board'},...charts].map(c=>`<button id="go-${c.id}" data-id="${c.id}">${c.name}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.id)};
+$('in').onclick=()=>{v.viewport.zoomBy(1.6);v.viewport.applyConstraints()};
+$('out').onclick=()=>{v.viewport.zoomBy(1/1.6);v.viewport.applyConstraints()};
+addEventListener('hashchange',()=>ready&&show(location.hash.slice(1)));
+place();
+const done=()=>{if(--left){$('wait').textContent=`Putting up the charts… ${items.length-left} of ${items.length}`;return}
+ $('wait').remove();ready=true;show(location.hash.slice(1),true)};
+const bad=d=>{if(d.id){const p=document.createElement('p');p.textContent=`“${d.name}” did not load. Please refresh the page.`;document.querySelector('header').append(p)}done()};
+items.forEach(d=>v.addTiledImage({tileSource:{type:'image',url:d.lo,buildPyramid:true},...d.full,
+ success:e=>{d.t=e.item;const k=d.losize[0]/d.size[0];d.t.setCroppingPolygons([d.edge.map(([x,y])=>({x:x*k,y:y*k}))]);done()},error:()=>bad(d)}));
+// The big photo: only for the chart that fills the view.
+let want=null,busy=false,drop;
+const drop1=d=>{if(d&&d.big){if(d.big!==true)v.world.removeItem(d.big);d.big=null}};
+const refine=()=>{if(!ready||busy)return;const b=v.viewport.getBounds();let best=null,bs=0;
+ for(const d of items){if(!d.id)continue;const ix=Math.max(0,Math.min(b.x+b.width,d.box.x+d.box.width)-Math.max(b.x,d.box.x)),iy=Math.max(0,Math.min(b.y+b.height,d.box.y+d.box.height)-Math.max(b.y,d.box.y)),s=ix*iy;if(s>bs){bs=s;best=d}}
+ // wanted when the view is closer than about one and a half chart widths
+ const w=best&&b.width<best.box.width*1.5&&bs>b.width*b.height*.3?best:null;
+ for(const d of items)if(d.big&&d!==w)drop1(d);
+ if(w&&!w.big){busy=true;w.big=true;v.addTiledImage({tileSource:{type:'image',url:w.hi,buildPyramid:true},...w.full,opacity:0,
+  success:e=>{busy=false;if(!w.big){v.world.removeItem(e.item);return}w.big=e.item;w.big.setCroppingPolygons([w.edge.map(([x,y])=>({x,y}))]);
+   const show=()=>w.big&&w.big.setOpacity&&w.big.setOpacity(1);w.big.addHandler('fully-loaded-change',x=>x.fullyLoaded&&show());setTimeout(show,2500)},
+  error:()=>{busy=false;w.big=null}})}};
+let rt2;const later=()=>{clearTimeout(rt2);rt2=setTimeout(refine,250)};
+v.addHandler('animation-finish',later);v.addHandler('viewport-change',later);
+v.addHandler('canvas-click',e=>{if(!e.quick||!ready)return;
+ // Tapping opens a chart only from far out, so taps while reading never move the view.
+ const p=v.viewport.pointFromPixel(e.position),d=items.find(d=>d.box.containsPoint(p));
+ if(d&&d.box.width/v.viewport.getBounds().width<.6&&d.box.height/v.viewport.getBounds().height<.6){if(d.id)go(d.id);else v.viewport.fitBounds(pad(d.box,.04),still)}});
+let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(ready&&place())show(cur,true)},250)}).observe($('board'));
+}
+</script></body></html>
