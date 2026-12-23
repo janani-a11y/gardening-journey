@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8">
 <title>A gardening journey</title>
-<meta name="claude:search" content="A zoomable wall display of five charts about children's gardening, made of their journal pages, drawings and photographs. Faces and names are hidden. People drag, pinch or scroll to move around and zoom in as on a digital whiteboard, or step from chart to chart. Black collage charts sit on a pale green board. Also: online exhibition, gallery wall, deep zoom viewer.">
 <meta name="robots" content="noindex,nofollow">
 <meta property="og:title" content="A gardening journey">
 <meta property="og:description" content="Children at Anweshana grew a garden from June to December 2026. These are their journal pages.">
@@ -11,13 +10,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#c8e6c9,#23482a);--bar:light-dark(#fff,#12271a);--ink:light-dark(#17301b,#eaf6ea);--on:light-dark(#2e7d32,#a5d6a7);--onink:light-dark(#fff,#10240f)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 Andika,"Trebuchet MS",sans-serif;overflow:hidden}
 header{background:var(--bar);padding:10px 16px;display:flex;flex-wrap:wrap;gap:0 18px;align-items:baseline}
 h1{font-size:24px;line-height:1.2;margin:0}
 header p{margin:0;font-size:15px}
+header .note{font-size:14px;opacity:.8}
 main{flex:1;position:relative;min-height:0}
 #board{position:absolute!important;inset:0}
 #wait{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;text-align:center;padding:16px}
@@ -28,15 +27,31 @@ button:focus-visible{outline:3px solid var(--on);outline-offset:-3px}
 nav{background:var(--bar);display:flex;gap:4px;padding:8px 12px;overflow-x:auto}
 nav button{flex:none;white-space:nowrap}
 nav button[aria-current=true]{background:var(--on);color:var(--onink)}
+#hl{position:absolute;pointer-events:none;border:3px solid #fff;border-radius:6px;box-shadow:0 0 0 2px #2e7d32,0 0 18px #000a;opacity:0;transition:opacity .25s}
+#lb{position:fixed;inset:0;z-index:10;background:#0b130d;display:flex;flex-direction:column;color:#eaf6ea}
+#lb[hidden]{display:none}
+#lbbar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#12271a}
+#lbbar p{flex:1;margin:0 6px;font-size:15px}
+#lbbar small{opacity:.75}
+#lbbar button{background:#1f3a26;color:#eaf6ea;font-size:22px;line-height:1;padding:0}
+#lbview{flex:1;position:relative;min-height:0}
+#lbview>div{position:absolute!important;inset:0}
+#lbhint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;opacity:.7;pointer-events:none;animation:fade .8s 4s forwards;text-shadow:0 0 6px #000}
+@keyframes fade{to{opacity:0}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-header .note{font-size:14px;opacity:.8}
 @media (max-width:600px){h1{font-size:20px}header p{font-size:14px}#zoom{display:none}}
 </style></head><body>
-<header><h1>A gardening journey</h1><p>Children from three classes at Anweshana grew a garden from June to December 2026 and kept journals along the way. These charts are their pages, put up with their teachers for the children to look back on.</p><p class="note">Drag to move, pinch or scroll to zoom. Faces and names are hidden.</p></header>
-<main><div id="board" role="application" aria-label="Zoomable board of five charts"></div>
+<header><h1>A gardening journey</h1><p>Children from three classes at Anweshana grew a garden from June to December 2026 and kept journals along the way. These charts are their pages, put up with their teachers for the children to look back on.</p><p class="note">Drag to move, pinch or scroll to zoom. Tap any page to open it. Faces and names are hidden.</p></header>
+<main><div id="board" role="application" aria-label="Zoomable board of five charts. Tap a page to open it."></div>
 <div id="wait" role="status">Putting up the charts…</div>
+<div id="hl"></div>
 <div id="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div></main>
 <nav id="nav" aria-label="Charts"></nav>
+<div id="lb" hidden role="dialog" aria-modal="true" aria-labelledby="lbtext">
+ <div id="lbbar"><button id="lbclose" aria-label="Back to the wall">×</button><p id="lbtext"></p>
+  <button id="lbprev" aria-label="Previous page">‹</button><button id="lbnext" aria-label="Next page">›</button></div>
+ <div id="lbview"><div id="lbosd"></div><p id="lbhint">Pinch or scroll to zoom. Swipe or use the arrows for the next page.</p></div>
+</div>
 <ol class="sr">
 <li>First the garden was empty: seed observations, plans of the beds, soil, compost and seed balls.</li>
 <li>We did it today! Mixing soil, cocopeat and vermicompost, seed balls eaten by mice, and building trellises.</li>
@@ -47,34 +62,101 @@ header .note{font-size:14px;opacity:.8}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"></script>
 <script>
 {
-// Each chart is a photo of the wall. `edge` outlines the black board in the big photo (pixels in chart-N.jpg);
-// the wall around it is masked. A small copy (chart-N-lo.jpg) is always shown; the big copy is loaded only for the
-// chart being looked at, so phones do not have to hold five large photos at once.
+// Each chart is a straightened photo of the wall, cut into tiles (tiles/chart-N.dzi) so only what is on screen loads.
+// `pages` are the journal pages and photos on each chart, with the outline they cover on the chart (chart pixels)
+// and the clean print file to open when tapped.
 const items=[
-{id:'empty',name:'First the garden was empty',hi:'chart-1.jpg',lo:'chart-1-lo.jpg',size:[4608, 3658],losize:[2000, 1588],edge:[[0, 0], [4608, 0], [4608, 3658], [0, 3658]]},
-{id:'today',name:'We did it today!',hi:'chart-2.jpg',lo:'chart-2-lo.jpg',size:[3939, 3139],losize:[2000, 1594],edge:[[0, 0], [3939, 0], [3939, 3139], [0, 3139]]},
-{id:'horsegram',name:'Horse gram as tall as me',hi:'chart-3.jpg',lo:'chart-3-lo.jpg',size:[4608, 3692],losize:[2000, 1602],edge:[[0, 0], [4608, 0], [4608, 3692], [0, 3692]]},
-{id:'harvest',name:'Harvesting palak',hi:'chart-4.jpg',lo:'chart-4-lo.jpg',size:[4603, 3660],losize:[2000, 1590],edge:[[0, 0], [4603, 0], [4603, 3660], [0, 3660]]},
-{id:'poori',name:'The palak smelled like poori',hi:'chart-5.jpg',lo:'chart-5-lo.jpg',size:[2335, 3721],losize:[1255, 2000],edge:[[0, 0], [2335, 0], [2335, 3721], [0, 3721]]}];
-const $=i=>document.getElementById(i),charts=items.filter(d=>d.id),R=OpenSeadragon.Rect;
-for(const d of items){const x=d.edge.map(p=>p[0]),y=d.edge.map(p=>p[1]);d.x0=Math.min(...x);d.y0=Math.min(...y);d.w=Math.max(...x)-d.x0;d.h=Math.max(...y)-d.y0}
+{id:'empty',name:'First the garden was empty',dzi:'tiles/chart-1.dzi',size:[4608, 3658]},
+{id:'today',name:'We did it today!',dzi:'tiles/chart-2.dzi',size:[3939, 3139]},
+{id:'horsegram',name:'Horse gram as tall as me',dzi:'tiles/chart-3.dzi',size:[4608, 3692]},
+{id:'harvest',name:'Harvesting palak',dzi:'tiles/chart-4.dzi',size:[4603, 3660]},
+{id:'poori',name:'The palak smelled like poori',dzi:'tiles/chart-5.dzi',size:[2335, 3721]}];
+const pages=[
+{c:'empty',img:'pages/p01.jpg',areas:[910210],polys:[[[1002, 1056], [744, 1150], [218, 1144], [208, 208], [212, 160], [238, 124], [332, 68], [452, 48], [994, 48], [1038, 82], [1076, 258], [1080, 708], [1048, 950], [1024, 1030]]]},
+{c:'empty',img:'pages/p02.jpg',areas:[838428, 384622],polys:[[[2470, 666], [2476, 704], [2468, 726], [2124, 1254], [1820, 1302], [1356, 1286], [1322, 1276], [1306, 1260], [1306, 1082], [1350, 556], [1360, 532], [1420, 470], [1568, 420], [2032, 422], [2184, 448], [2228, 470]], [[3300, 274], [3274, 314], [3210, 340], [2066, 462], [1980, 454], [1856, 426], [1770, 298], [1760, 252], [1770, 228], [1862, 148], [1896, 138], [2680, 140], [3076, 148], [3162, 158], [3272, 212], [3294, 236]]]},
+{c:'empty',img:'pages/p03.jpg',areas:[785312],polys:[[[3612, 1800], [3022, 1814], [2964, 1780], [2904, 798], [2924, 668], [2944, 616], [3056, 602], [3496, 604], [3562, 628]]]},
+{c:'empty',img:'pages/p04.jpg',areas:[391096],polys:[[[3902, 1342], [3864, 1340], [3832, 1312], [3750, 1068], [3690, 350], [3716, 310], [3742, 300], [3842, 286], [3974, 286], [4002, 322], [4202, 810], [4196, 1016], [4170, 1118]]]},
+{c:'empty',img:'pages/p05.jpg',areas:[84338],polys:[[[4484, 644], [4446, 656], [4352, 646], [4062, 590], [4004, 566], [3988, 550], [3978, 526], [3980, 498], [4048, 422], [4066, 414], [4234, 418], [4376, 478], [4472, 534], [4480, 546]]]},
+{c:'empty',img:'pages/p06.jpg',areas:[1019098],polys:[[[1820, 1252], [1826, 1296], [1804, 1472], [1794, 1502], [1770, 1528], [918, 2066], [716, 2184], [642, 2206], [600, 2204], [266, 2052], [216, 2016], [224, 1782], [254, 1516], [338, 1434], [524, 1318], [1674, 1220], [1782, 1222]]]},
+{c:'empty',img:'pages/p07.jpg',areas:[227056],polys:[[[2912, 1468], [2918, 1602], [2572, 1694], [2140, 1726], [2114, 1720], [2072, 1676], [2070, 1620], [2092, 1444], [2106, 1402], [2124, 1380], [2286, 1376]]]},
+{c:'empty',img:'pages/p08.jpg',areas:[220474],polys:[[[2834, 1276], [2816, 1292], [2782, 1302], [2378, 1306], [2304, 1290], [2274, 1248], [2262, 934], [2284, 890], [2320, 864], [2420, 860], [2622, 890], [2652, 902], [2828, 1056]]]},
+{c:'empty',img:'pages/p09.jpg',areas:[640424],polys:[[[4440, 1426], [4442, 1482], [4336, 2210], [4324, 2242], [4284, 2268], [3770, 2354], [3704, 2348], [3682, 2320], [3686, 2118], [3724, 1424], [3742, 1374], [3828, 1368], [4278, 1376]]]},
+{c:'empty',img:'pages/p10.jpg',areas:[407194],polys:[[[2472, 2062], [2438, 2148], [2386, 2220], [2198, 2282], [1516, 2284], [1384, 2028], [1382, 1962], [1458, 1904], [1576, 1868], [2368, 1858], [2392, 1884], [2456, 2002]]]},
+{c:'empty',img:'pages/p11.jpg',areas:[206680],polys:[[[3628, 2018], [3638, 2042], [3628, 2086], [3294, 2370], [3264, 2388], [3120, 2394], [3106, 2350], [3052, 1974], [3090, 1924], [3158, 1872], [3294, 1862], [3588, 1990]]]},
+{c:'empty',img:'pages/p12.jpg',areas:[737610],polys:[[[908, 3532], [578, 3574], [316, 3580], [282, 3570], [268, 3516], [266, 2560], [318, 2504], [494, 2482], [858, 2486], [956, 2500], [962, 3348], [954, 3428]]]},
+{c:'empty',img:'pages/p13.jpg',areas:[458082],polys:[[[1892, 2346], [1882, 2854], [1868, 2954], [1844, 2986], [1810, 2996], [1090, 2806], [1052, 2780], [1052, 2674], [1094, 2428], [1122, 2382], [1270, 2334], [1694, 2334]]]},
+{c:'empty',img:'pages/p14.jpg',areas:[774764],polys:[[[2830, 3158], [2800, 3268], [2664, 3386], [2630, 3386], [2028, 3198], [1950, 3100], [1942, 2400], [2794, 2386]]]},
+{c:'empty',img:'pages/p15.jpg',areas:[1129062],polys:[[[4456, 2882], [4452, 2988], [4424, 3030], [3732, 3470], [3316, 3496], [3276, 3496], [2990, 3484], [2964, 3406], [2960, 3354], [3068, 2922], [3102, 2834], [3136, 2810], [3732, 2480], [4428, 2468]]]},
+{c:'today',img:'pages/p16.jpg',areas:[53086, 89358],polys:[[[3196, 728], [2994, 706], [3004, 568], [3018, 526], [3052, 474], [3098, 436], [3176, 440], [3196, 468], [3218, 644], [3218, 698]], [[1298, 400], [1176, 482], [1076, 478], [1036, 464], [1020, 448], [968, 288], [966, 256], [998, 180], [1066, 104], [1116, 96], [1152, 122], [1300, 334], [1308, 376]]]},
+{c:'today',img:'pages/p17.jpg',areas:[77018, 92568],polys:[[[1326, 956], [1292, 972], [1190, 962], [1164, 952], [1138, 912], [1134, 706], [1174, 656], [1242, 598], [1278, 598], [1332, 614], [1360, 660], [1386, 822], [1370, 896]], [[3166, 874], [3192, 914], [3178, 1186], [3146, 1214], [3064, 1232], [3022, 1232], [2970, 1218], [2920, 1152], [2902, 1110], [2902, 924], [2922, 902], [2948, 892], [3126, 864]]]},
+{c:'today',img:'pages/p18.jpg',areas:[1447512],polys:[[[2912, 1112], [2764, 1348], [1526, 1310], [1424, 618], [1480, 420], [1532, 358], [1576, 324], [1874, 296], [2874, 318], [2914, 486]]]},
+{c:'today',img:'pages/p19.jpg',areas:[547844],polys:[[[3646, 1072], [3312, 1076], [3278, 1066], [3252, 1036], [3250, 146], [3292, 106], [3464, 104], [3736, 148], [3778, 164], [3854, 214], [3892, 476], [3894, 650], [3680, 1042]]]},
+{c:'today',img:'pages/p20.jpg',areas:[142008, 263556],polys:[[[746, 1334], [724, 1366], [646, 1412], [410, 1446], [218, 1422], [210, 1402], [198, 1154], [552, 1150], [692, 1160], [744, 1268]], [[3836, 1236], [3862, 1276], [3870, 1378], [3854, 1584], [3824, 1736], [3792, 1760], [3582, 1832], [3464, 1822], [3430, 1808], [3402, 1766], [3374, 1360], [3404, 1276], [3422, 1258], [3464, 1244], [3718, 1210]]]},
+{c:'today',img:'pages/p06.jpg',areas:[306504],polys:[[[1490, 1660], [1476, 1710], [1438, 1752], [1414, 1762], [836, 1830], [224, 1836], [156, 1790], [124, 1758], [114, 1734], [116, 1704], [136, 1660], [208, 1584], [242, 1574], [1276, 1582], [1452, 1614], [1480, 1636]]]},
+{c:'today',img:'pages/p21.jpg',areas:[320736],polys:[[[2806, 1748], [2774, 1758], [2504, 1772], [2022, 1766], [1930, 1754], [1842, 1712], [1822, 1690], [1782, 1506], [1784, 1474], [1808, 1442], [1842, 1430], [2238, 1412], [2600, 1460], [2762, 1506], [2804, 1544]]]},
+{c:'today',img:'pages/p22.jpg',areas:[518208],polys:[[[2770, 1836], [2798, 1962], [2778, 2034], [2756, 2058], [2010, 2452], [1842, 2448], [1764, 2364], [1768, 1812], [1814, 1800], [2284, 1760], [2518, 1774], [2738, 1818]]]},
+{c:'today',img:'pages/p23.jpg',areas:[227972],polys:[[[802, 2762], [788, 2788], [754, 2798], [166, 2780], [136, 2774], [104, 2750], [102, 2684], [298, 2328], [316, 2310], [394, 2280], [428, 2290], [794, 2692], [802, 2702]]]},
+{c:'today',img:'pages/p24.jpg',areas:[614788],polys:[[[3854, 2104], [3892, 2168], [3894, 2332], [3802, 2940], [3742, 3000], [3716, 3010], [3502, 3030], [3378, 3030], [3340, 3018], [3320, 2996], [3152, 2542], [3146, 2072], [3828, 2092]]]},
+{c:'today',img:'pages/p25.jpg',areas:[250116],polys:[[[1966, 2544], [1990, 2576], [1992, 2612], [1952, 2850], [1934, 2888], [1842, 2990], [1666, 3096], [1578, 3104], [1490, 3094], [1474, 3064], [1480, 2568], [1490, 2544], [1506, 2528], [1540, 2518], [1902, 2530]]]},
+{c:'today',img:'pages/p26.jpg',areas:[131950],polys:[[[2962, 2872], [2952, 2896], [2856, 3000], [2686, 3088], [2646, 3090], [2536, 3044], [2516, 3022], [2464, 2758], [2468, 2746], [2880, 2740], [2926, 2776], [2960, 2844]]]},
+{c:'horsegram',img:'pages/p27.jpg',areas:[280520],polys:[[[1634, 946], [1628, 964], [1590, 994], [1438, 1048], [864, 1064], [826, 1034], [742, 830], [736, 728], [762, 712], [1488, 698], [1528, 730], [1628, 908]]]},
+{c:'horsegram',img:'pages/p28.jpg',areas:[713504],polys:[[[2750, 550], [2736, 848], [2704, 900], [2670, 924], [2554, 944], [2044, 996], [1834, 1000], [1792, 996], [1736, 978], [1658, 890], [1546, 470], [1544, 358], [1574, 320], [2166, 330], [2576, 354], [2604, 368], [2744, 474]]]},
+{c:'horsegram',img:'pages/p29.jpg',areas:[417900],polys:[[[3346, 160], [3332, 226], [3304, 248], [1882, 342], [1608, 336], [1574, 312], [1564, 288], [1590, 120], [1616, 82], [1876, 24], [3192, 96], [3308, 114], [3336, 136]]]},
+{c:'horsegram',img:'pages/p30.jpg',areas:[473966],polys:[[[2770, 1188], [2776, 1078], [2974, 656], [3188, 380], [3258, 332], [3292, 332], [3338, 354], [3370, 402], [3594, 1026], [3592, 1194], [3484, 1208]]]},
+{c:'horsegram',img:'pages/p31.jpg',areas:[611880],polys:[[[4536, 834], [3888, 834], [3620, 796], [3578, 672], [3560, 358], [3610, 160], [4392, 182], [4422, 198], [4450, 236], [4550, 554], [4550, 720]]]},
+{c:'horsegram',img:'pages/p32.jpg',areas:[456416],polys:[[[742, 872], [756, 900], [756, 1196], [744, 1416], [622, 1734], [594, 1756], [554, 1758], [404, 1710], [140, 1594], [114, 1556], [66, 1326], [66, 1256], [86, 1224], [476, 888], [632, 836], [700, 848]]]},
+{c:'horsegram',img:'pages/p33.jpg',areas:[758716],polys:[[[2650, 1718], [2180, 1810], [1870, 1814], [1836, 1804], [1724, 1670], [1708, 1632], [1634, 1178], [1640, 984], [1906, 986], [2586, 1020], [2618, 1058], [2626, 1086], [2662, 1410]]]},
+{c:'horsegram',img:'pages/p34.jpg',areas:[393308, 96770],polys:[[[3530, 1682], [3510, 1704], [3384, 1762], [2858, 1796], [2808, 1786], [2780, 1750], [2784, 1220], [3416, 1218], [3432, 1244], [3536, 1598], [3538, 1660]], [[3994, 1418], [4018, 1450], [4020, 1484], [3988, 1732], [3976, 1764], [3940, 1792], [3898, 1794], [3746, 1722], [3712, 1668], [3738, 1448], [3770, 1420], [3824, 1410], [3960, 1408]]]},
+{c:'horsegram',img:'pages/p35.jpg',areas:[499330],polys:[[[4490, 1748], [4298, 1744], [3720, 1020], [3718, 866], [4460, 852], [4524, 1052], [4536, 1604], [4524, 1666]]]},
+{c:'horsegram',img:'pages/p36.jpg',areas:[274342, 174754],polys:[[[1592, 2180], [1590, 2228], [1538, 2484], [1474, 2682], [1230, 2782], [1198, 2786], [1164, 2776], [1116, 2728], [1036, 2434], [1024, 2324], [1030, 2168]], [[4554, 3376], [4512, 3406], [4176, 3474], [4000, 3492], [3966, 3468], [3960, 3238], [4032, 3174], [4382, 3124], [4478, 3118], [4506, 3140], [4550, 3288]]]},
+{c:'horsegram',img:'pages/p37.jpg',areas:[429972],polys:[[[2156, 2142], [2184, 2190], [2210, 2288], [2218, 2346], [2214, 2530], [1940, 2974], [1834, 2998], [1710, 3002], [1676, 2992], [1654, 2968], [1610, 2702], [1598, 2430], [1620, 2312], [1666, 2156]]]},
+{c:'horsegram',img:'pages/p38.jpg',areas:[1061010],polys:[[[3238, 2022], [3224, 2948], [3216, 3026], [2828, 3052], [2452, 3042], [2382, 3024], [2356, 2900], [2350, 2200], [2348, 1872], [2608, 1820], [2912, 1808], [3140, 1834], [3168, 1844], [3184, 1854], [3210, 1892]]]},
+{c:'horsegram',img:'pages/p39.jpg',areas:[794514],polys:[[[4460, 2476], [4440, 2498], [4416, 2508], [3766, 2636], [3512, 2648], [3412, 2214], [3420, 1930], [3586, 1854], [4004, 1840], [4328, 1838], [4464, 1840], [4536, 1952], [4540, 2322], [4504, 2404]]]},
+{c:'horsegram',img:'pages/p40.jpg',areas:[357166],polys:[[[1048, 3016], [1024, 3036], [818, 3052], [564, 3020], [510, 2998], [486, 2968], [408, 2764], [430, 2506], [444, 2452], [476, 2428], [572, 2394], [764, 2390], [858, 2402], [978, 2528], [1052, 2908], [1058, 2992]]]},
+{c:'horsegram',img:'pages/p04.jpg',areas:[367326],polys:[[[1808, 3654], [1444, 3656], [1378, 3618], [1358, 3484], [1346, 3206], [1356, 2904], [1378, 2788], [1420, 2728], [1556, 2740], [1616, 2784], [1778, 3108], [1842, 3582], [1836, 3628]]]},
+{c:'horsegram',img:'pages/p41.jpg',areas:[215092],polys:[[[4386, 3048], [4366, 3070], [4340, 3080], [4060, 3126], [3894, 3126], [3860, 3116], [3836, 3084], [3828, 3002], [3834, 2754], [3848, 2720], [3888, 2688], [3982, 2678], [4194, 2684], [4258, 2696], [4282, 2726], [4390, 3000]]]},
+{c:'harvest',img:'pages/p42.jpg',areas:[1266518],polys:[[[810, 1698], [750, 1722], [704, 1720], [98, 1616], [60, 1596], [42, 658], [90, 450], [260, 338], [374, 332], [934, 360], [948, 366], [996, 470], [1044, 684], [1052, 1416], [940, 1568]]]},
+{c:'harvest',img:'pages/p18.jpg',areas:[324722],polys:[[[2132, 186], [2122, 230], [2084, 264], [2030, 292], [1716, 358], [476, 296], [468, 276], [480, 228], [512, 192], [538, 182], [886, 138], [1598, 86], [2078, 136], [2106, 146]]]},
+{c:'harvest',img:'pages/p43.jpg',areas:[666396],polys:[[[2186, 814], [1922, 1324], [1358, 1308], [1202, 1194], [1170, 1150], [1048, 882], [1042, 652], [1368, 628], [2184, 620]]]},
+{c:'harvest',img:'pages/p44.jpg',areas:[151718],polys:[[[1906, 512], [1874, 528], [1674, 582], [1208, 572], [1176, 552], [1168, 392], [1306, 364], [1806, 342], [1906, 416]]]},
+{c:'harvest',img:'pages/p45.jpg',areas:[683196],polys:[[[2574, 1256], [2494, 1268], [2368, 1268], [2326, 1240], [2304, 1198], [2262, 434], [2276, 336], [2328, 250], [2370, 222], [2578, 178], [2898, 168], [2942, 200], [2978, 1040], [2892, 1100]]]},
+{c:'harvest',img:'pages/p46.jpg',areas:[418090],polys:[[[3454, 134], [3636, 356], [3664, 468], [3504, 1054], [3496, 1066], [3394, 1066], [3204, 932], [3046, 726], [3038, 704], [3032, 374], [3060, 332], [3378, 138], [3420, 124]]]},
+{c:'harvest',img:'pages/p47.jpg',areas:[424122],polys:[[[1624, 2128], [1570, 2134], [1258, 2122], [948, 2096], [936, 1932], [934, 1558], [962, 1484], [994, 1460], [1088, 1436], [1278, 1438], [1428, 1454], [1486, 1500], [1516, 1540], [1628, 1988]]]},
+{c:'harvest',img:'pages/p48.jpg',areas:[550110],polys:[[[2156, 2170], [2112, 2208], [1726, 2200], [1682, 1426], [2240, 1392], [2488, 1436], [2500, 1654], [2348, 2004]]]},
+{c:'harvest',img:'pages/p49.jpg',areas:[267688],polys:[[[3362, 1572], [3158, 1648], [2666, 1656], [2636, 1642], [2616, 1620], [2600, 1492], [2620, 1284], [2636, 1268], [2718, 1260], [3280, 1298], [3320, 1330], [3364, 1412]]]},
+{c:'harvest',img:'pages/p50.jpg',areas:[570140],polys:[[[4318, 1044], [4324, 1056], [4290, 1722], [4128, 1758], [3632, 1726], [3504, 1686], [3480, 1670], [3500, 1236], [3786, 1004], [3834, 992], [4136, 968], [4282, 1018]]]},
+{c:'harvest',img:'pages/p51.jpg',areas:[752500],polys:[[[958, 2684], [922, 2700], [382, 2738], [216, 2712], [176, 2686], [164, 2654], [122, 2364], [130, 1804], [264, 1758], [404, 1742], [614, 1742], [666, 1754], [850, 1944], [980, 2222], [980, 2492], [970, 2644]]]},
+{c:'harvest',img:'pages/p52.jpg',areas:[579174],polys:[[[3360, 1686], [3360, 2230], [3332, 2352], [3264, 2464], [2954, 2476], [2676, 2466], [2646, 2422], [2602, 2274], [2590, 2188], [2598, 1806], [2618, 1708], [3262, 1674]]]},
+{c:'harvest',img:'pages/p53.jpg',areas:[783836],polys:[[[1266, 2966], [1260, 3408], [1220, 3494], [1164, 3564], [1114, 3572], [714, 3574], [126, 3538], [116, 3526], [114, 3058], [146, 2980], [232, 2864], [990, 2858], [1196, 2884], [1230, 2894], [1246, 2910]]]},
+{c:'harvest',img:'pages/p54.jpg',areas:[837282],polys:[[[4404, 3358], [4230, 3434], [4056, 3438], [3842, 3340], [3752, 3248], [3644, 2904], [3642, 2416], [3656, 2334], [3680, 2302], [3864, 2220], [3960, 2218], [4078, 2230], [4434, 2430], [4432, 3312]]]},
+{c:'poori',img:'pages/p55.jpg',areas:[547998],polys:[[[1304, 384], [1280, 540], [1144, 846], [1082, 926], [998, 970], [886, 988], [860, 984], [468, 788], [358, 692], [328, 644], [320, 612], [346, 528], [412, 410], [916, 188], [1098, 194], [1166, 206], [1240, 244], [1268, 286]]]},
+{c:'poori',img:'pages/p56.jpg',areas:[328770],polys:[[[2246, 246], [2236, 270], [1644, 278], [886, 240], [514, 204], [486, 172], [470, 106], [496, 66], [522, 56], [788, 36], [2104, 96], [2156, 110], [2190, 136], [2238, 204]]]},
+{c:'poori',img:'pages/p57.jpg',areas:[639616],polys:[[[2276, 1142], [2200, 1272], [2156, 1308], [2054, 1312], [1652, 1148], [1380, 1020], [1358, 986], [1312, 772], [1382, 592], [1410, 546], [1436, 522], [1620, 412], [1690, 424], [2128, 564], [2284, 694], [2306, 860]]]},
+{c:'poori',img:'pages/p58.jpg',areas:[401522],polys:[[[704, 1872], [564, 1994], [536, 2008], [352, 2010], [280, 2002], [196, 1958], [118, 1878], [84, 1824], [48, 1614], [56, 1506], [106, 1414], [140, 1376], [264, 1306], [512, 1284], [546, 1296], [628, 1350], [652, 1376], [702, 1472]]]},
+{c:'poori',img:'pages/p59.jpg',areas:[1000466],polys:[[[1714, 1700], [1458, 2088], [1424, 2110], [1350, 2132], [1198, 2130], [1046, 2120], [960, 2102], [892, 2072], [812, 2010], [630, 1410], [632, 1380], [718, 1174], [888, 990], [964, 938], [994, 934], [1148, 956], [1384, 1016], [1414, 1032], [1622, 1208], [1700, 1304], [1708, 1358]]]},
+{c:'poori',img:'pages/p60.jpg',areas:[417222],polys:[[[1212, 2688], [1184, 2702], [1044, 2726], [492, 2724], [448, 2680], [438, 2656], [430, 2154], [464, 2076], [544, 1990], [618, 1988], [720, 2054], [906, 2198], [1080, 2378], [1166, 2486], [1210, 2576]]]},
+{c:'poori',img:'pages/p61.jpg',areas:[769894],polys:[[[2268, 1716], [2308, 1880], [2258, 2458], [2246, 2492], [2082, 2672], [1960, 2742], [1916, 2752], [1760, 2742], [1498, 2660], [1430, 2606], [1382, 2542], [1398, 2214], [1418, 2108], [1846, 1686], [2074, 1696]]]},
+{c:'poori',img:'pages/p62.jpg',areas:[840874],polys:[[[944, 3028], [920, 3478], [910, 3654], [892, 3664], [216, 3626], [182, 3612], [58, 3520], [56, 3490], [58, 3384], [74, 2696], [100, 2654], [176, 2578], [236, 2568], [362, 2580], [738, 2730], [918, 2814], [930, 2852]]]},
+{c:'poori',img:'pages/p63.jpg',areas:[644350],polys:[[[1986, 3286], [1972, 3568], [1936, 3578], [1830, 3594], [1586, 3610], [1238, 3604], [1170, 3588], [1102, 3566], [1100, 3484], [1108, 3224], [1126, 2802], [1720, 2814], [1782, 2822], [1816, 2846]]]}];
+const $=i=>document.getElementById(i),R=OpenSeadragon.Rect,P=OpenSeadragon.Point;
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Board positions: [x, y, width]. Wide screens get three across, tall screens two.
 const wide=[[0,0,10],[10.7,0,10],[21.4,0,10],[7.4,8.3,10],[18.4,8.3,5.6]];
 const tall=[[0,0,10],[10.7,0,10],[0,8.3,10],[10.7,8.3,10],[6.6,16.6,7.4]];
-const v=OpenSeadragon({element:$('board'),showNavigationControl:false,drawer:'canvas',visibilityRatio:.3,minZoomImageRatio:.8,maxZoomPixelRatio:4,
- animationTime:.7,springStiffness:9,gestureSettingsMouse:{clickToZoom:false,dblClickToZoom:true},gestureSettingsTouch:{clickToZoom:false,dblClickToZoom:true,flickEnabled:true},
- crossOriginPolicy:false});
+const v=OpenSeadragon({element:$('board'),showNavigationControl:false,visibilityRatio:.3,minZoomImageRatio:.8,maxZoomPixelRatio:3,
+ animationTime:.7,springStiffness:9,immediateRender:false,imageLoaderLimit:6,
+ gestureSettingsMouse:{clickToZoom:false,dblClickToZoom:true},gestureSettingsTouch:{clickToZoom:false,dblClickToZoom:true,flickEnabled:true}});
 let cur=null,shape='',ready=false,left=items.length;
 const place=()=>{const L=innerWidth>$('board').clientHeight?'w':'t';if(L===shape)return false;shape=L;
- items.forEach((d,i)=>{const [x,y,w]=(L==='w'?wide:tall)[i],s=w/d.w;d.box=new R(x,y,w,d.h*s);d.full={x:x-d.x0*s,y:y-d.y0*s,width:d.size[0]*s};
-  for(const t of [d.t,d.big])if(t&&t.setPosition){t.setPosition(new OpenSeadragon.Point(d.full.x,d.full.y),true);t.setWidth(d.full.width,true)}});return true};
+ items.forEach((d,i)=>{const [x,y,w]=(L==='w'?wide:tall)[i];d.s=w/d.size[0];d.box=new R(x,y,w,d.size[1]*d.s);
+  if(d.t){d.t.setPosition(new P(x,y),true);d.t.setWidth(w,true)}});return true};
 const pad=(b,k)=>new R(b.x-b.width*k,b.y-b.height*k,b.width*(1+2*k),b.height*(1+2*k));
 const all=()=>pad(items.map(d=>d.box).reduce((a,b)=>a.union(b)),.025);
 const mark=()=>{for(const b of $('nav').children){const on=b.dataset.id===(cur||'board');b.setAttribute('aria-current',on);if(on)$('nav').scrollTo({left:b.offsetLeft-($('nav').clientWidth-b.offsetWidth)/2,behavior:'smooth'})}};
-const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const show=(id,now)=>{const d=charts.find(c=>c.id===id);cur=d?id:null;v.viewport.fitBounds(d?pad(d.box,.015):all(),now||still);mark()};
+const show=(id,now)=>{const m=/^page-(\d+)$/.exec(id||'');if(m&&pages[m[1]-1])return openPage(m[1]-1);
+ closeLb();const d=items.find(c=>c.id===id);cur=d?id:null;v.viewport.fitBounds(d?pad(d.box,.015):all(),now||still);mark()};
 const go=id=>{const h='#'+id;if(location.hash===h)show(id);else location.hash=h};
-$('nav').innerHTML=[{id:'board',name:'Whole board'},...charts].map(c=>`<button id="go-${c.id}" data-id="${c.id}">${c.name}</button>`).join('');
+$('nav').innerHTML=[{id:'board',name:'Whole board'},...items,{id:'page-1',name:'Read page by page'}].map(c=>`<button data-id="${c.id}">${c.name}</button>`).join('');
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.id)};
 $('in').onclick=()=>{v.viewport.zoomBy(1.6);v.viewport.applyConstraints()};
 $('out').onclick=()=>{v.viewport.zoomBy(1/1.6);v.viewport.applyConstraints()};
@@ -82,27 +164,51 @@ addEventListener('hashchange',()=>ready&&show(location.hash.slice(1)));
 place();
 const done=()=>{if(--left){$('wait').textContent=`Putting up the charts… ${items.length-left} of ${items.length}`;return}
  $('wait').remove();ready=true;show(location.hash.slice(1),true)};
-const bad=d=>{if(d.id){const p=document.createElement('p');p.textContent=`“${d.name}” did not load. Please refresh the page.`;document.querySelector('header').append(p)}done()};
-items.forEach(d=>v.addTiledImage({tileSource:{type:'image',url:d.lo,buildPyramid:true},...d.full,
- success:e=>{d.t=e.item;const k=d.losize[0]/d.size[0];d.t.setCroppingPolygons([d.edge.map(([x,y])=>({x:x*k,y:y*k}))]);done()},error:()=>bad(d)}));
-// The big photo: only for the chart that fills the view.
-let want=null,busy=false,drop;
-const drop1=d=>{if(d&&d.big){if(d.big!==true)v.world.removeItem(d.big);d.big=null}};
-const refine=()=>{if(!ready||busy)return;const b=v.viewport.getBounds();let best=null,bs=0;
- for(const d of items){if(!d.id)continue;const ix=Math.max(0,Math.min(b.x+b.width,d.box.x+d.box.width)-Math.max(b.x,d.box.x)),iy=Math.max(0,Math.min(b.y+b.height,d.box.y+d.box.height)-Math.max(b.y,d.box.y)),s=ix*iy;if(s>bs){bs=s;best=d}}
- // wanted when the view is closer than about one and a half chart widths
- const w=best&&b.width<best.box.width*1.5&&bs>b.width*b.height*.3?best:null;
- for(const d of items)if(d.big&&d!==w)drop1(d);
- if(w&&!w.big){busy=true;w.big=true;v.addTiledImage({tileSource:{type:'image',url:w.hi,buildPyramid:true},...w.full,opacity:0,
-  success:e=>{busy=false;if(!w.big){v.world.removeItem(e.item);return}w.big=e.item;w.big.setCroppingPolygons([w.edge.map(([x,y])=>({x,y}))]);
-   const show=()=>w.big&&w.big.setOpacity&&w.big.setOpacity(1);w.big.addHandler('fully-loaded-change',x=>x.fullyLoaded&&show());setTimeout(show,2500)},
-  error:()=>{busy=false;w.big=null}})}};
-let rt2;const later=()=>{clearTimeout(rt2);rt2=setTimeout(refine,250)};
-v.addHandler('animation-finish',later);v.addHandler('viewport-change',later);
+items.forEach(d=>v.addTiledImage({tileSource:d.dzi,x:d.box.x,y:d.box.y,width:d.box.width,
+ success:e=>{d.t=e.item;done()},error:()=>{const p=document.createElement('p');p.textContent=`“${d.name}” did not load. Please refresh the page.`;document.querySelector('header').append(p);done()}}));
+// Which page is under a point of the board?
+const inside=(x,y,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+// returns [page index, piece index]; where pieces overlap, the smaller one wins
+const pageAt=p=>{const d=items.find(d=>d.box.containsPoint(p));if(!d)return [-1,-1];const x=(p.x-d.box.x)/d.s,y=(p.y-d.box.y)/d.s;
+ let best=[-1,-1],ba=1e18;pages.forEach((g,i)=>{if(g.c===d.id)g.polys.forEach((q,j)=>{if(g.areas[j]<ba&&inside(x,y,q)){ba=g.areas[j];best=[i,j]}})});return best};
+const pieceBox=(g,j)=>{const it=items.find(c=>c.id===g.c),q=g.polys[j],xs=q.map(a=>a[0]),ys=q.map(a=>a[1]),x0=Math.min(...xs),y0=Math.min(...ys);
+ return new R(it.box.x+x0*it.s,it.box.y+y0*it.s,(Math.max(...xs)-x0)*it.s,(Math.max(...ys)-y0)*it.s)};
+let tapped=0;
 v.addHandler('canvas-click',e=>{if(!e.quick||!ready)return;
- // Tapping opens a chart only from far out, so taps while reading never move the view.
- const p=v.viewport.pointFromPixel(e.position),d=items.find(d=>d.box.containsPoint(p));
- if(d&&d.box.width/v.viewport.getBounds().width<.6&&d.box.height/v.viewport.getBounds().height<.6){if(d.id)go(d.id);else v.viewport.fitBounds(pad(d.box,.04),still)}});
-let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(ready&&place())show(cur,true)},250)}).observe($('board'));
+ const p=v.viewport.pointFromPixel(e.position),d=items.find(d=>d.box.containsPoint(p)),b=v.viewport.getBounds();
+ // From far out a tap opens the chart; once a chart fills the screen, a tap opens the page under the finger.
+ if(d&&d.box.width/b.width<.6&&d.box.height/b.height<.6){go(d.id);return}
+ const [i,j]=pageAt(p);if(i>=0){tapped=j;go('page-'+(i+1))}});
+// A soft outline shows which page a tap would open (mouse only).
+const hl=$('hl');
+v.addHandler('canvas-exit',()=>hl.style.opacity=0);
+new OpenSeadragon.MouseTracker({element:v.canvas,moveHandler:e=>{if(!ready||e.pointerType!=='mouse')return;
+ const p=v.viewport.pointFromPixel(e.position),d=items.find(d=>d.box.containsPoint(p)),b=v.viewport.getBounds();
+ const [i,j]=d&&d.box.width/b.width>=.6?pageAt(p):[-1,-1];if(i<0){hl.style.opacity=0;v.canvas.style.cursor='';return}
+ const r=pieceBox(pages[i],j),a=v.viewport.pixelFromPoint(r.getTopLeft()),z=v.viewport.pixelFromPoint(r.getBottomRight());
+ Object.assign(hl.style,{left:a.x+'px',top:a.y+'px',width:z.x-a.x+'px',height:z.y-a.y+'px',opacity:1});v.canvas.style.cursor='zoom-in'}});
+v.addHandler('animation',()=>hl.style.opacity=0);
+// The page viewer.
+let lv=null,lbi=-1;
+const lbView=()=>lv||(lv=OpenSeadragon({element:$('lbosd'),showNavigationControl:false,visibilityRatio:1,minZoomImageRatio:1,maxZoomPixelRatio:3,
+ animationTime:.5,constrainDuringPan:true,gestureSettingsMouse:{clickToZoom:false,dblClickToZoom:true},gestureSettingsTouch:{clickToZoom:false,dblClickToZoom:true,flickEnabled:false}}));
+function openPage(i){const g=pages[i],it=items.find(c=>c.id===g.c);lbi=i;cur=g.c;mark();
+ if(!$('lb').hidden&&lv&&lv._shown===i)return;
+ $('lb').hidden=false;$('lbtext').innerHTML=`${it.name}<br><small>Page ${i+1} of ${pages.length}</small>`;
+ const V=lbView();V._shown=i;V.open({type:'image',url:g.img,buildPyramid:true});
+ if(pages[i+1])new Image().src=pages[i+1].img;
+ // keep the wall under the page viewer on the piece, so closing lands where the page is
+ v.viewport.fitBounds(pad(pieceBox(g,Math.min(tapped,g.polys.length-1)),.6),true);tapped=0;
+ $('lbclose').focus({preventScroll:true})}
+function closeLb(){if($('lb').hidden)return;$('lb').hidden=true;lbi=-1;if(lv){lv.close();lv._shown=-1}}
+const step=k=>{if(lbi<0)return;const n=(lbi+k+pages.length)%pages.length;history.replaceState(null,'','#page-'+(n+1));openPage(n)};
+$('lbprev').onclick=()=>step(-1);$('lbnext').onclick=()=>step(1);
+$('lbclose').onclick=()=>{const c=pages[lbi]?pages[lbi].c:null;closeLb();history.replaceState(null,'',c?'#'+c:'#');cur=c;mark()};
+addEventListener('keydown',e=>{if($('lb').hidden)return;if(e.key==='Escape')$('lbclose').click();else if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1)});
+// Swipe for the next page, only when the page is not zoomed in (otherwise a drag moves around the page).
+let sx=null;
+$('lbview').addEventListener('pointerdown',e=>{sx=lv&&lv.viewport.getZoom()<=lv.viewport.getHomeZoom()*1.05?[e.clientX,e.clientY]:null},true);
+$('lbview').addEventListener('pointerup',e=>{if(!sx)return;const dx=e.clientX-sx[0],dy=e.clientY-sx[1];sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy))step(dx<0?1:-1)},true);
+let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(ready&&place()&&$('lb').hidden)show(cur,true)},250)}).observe($('board'));
 }
 </script></body></html>
